@@ -60,6 +60,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.boluofan.musictv.data.storage.PreferencesDataStore
+import top.boluofan.musictv.data.model.DiscoverMv
+import top.boluofan.musictv.ui.mv.MvPlaybackActivity
 import top.boluofan.musictv.data.storage.ResumeSnapshotStore
 import top.boluofan.musictv.domain.KeyMappingManager
 import top.boluofan.musictv.domain.MappingTarget
@@ -391,6 +393,14 @@ fun TvApp(
                                         boardName = board.name ?: "榜单",
                                         source = source
                                     )
+                                )
+                            }
+                            ,onMvClick = { mv ->
+                                context.startActivity(
+                                    Intent(context, MvPlaybackActivity::class.java).apply {
+                                        putExtra(MvPlaybackActivity.EXTRA_SOURCE, mv.source)
+                                        putExtra(MvPlaybackActivity.EXTRA_ID, mv.id)
+                                    }
                                 )
                             }
                         )
