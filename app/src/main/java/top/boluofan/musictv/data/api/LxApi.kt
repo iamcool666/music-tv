@@ -18,6 +18,7 @@ import top.boluofan.musictv.data.model.LoginResponse
 import top.boluofan.musictv.data.model.LyricInfo
 import top.boluofan.musictv.data.model.MusicInfo
 import top.boluofan.musictv.data.model.MusicUrlResponse
+import top.boluofan.musictv.data.model.DiscoverMvPageResponse
 import top.boluofan.musictv.data.model.SongMvListResponse
 import top.boluofan.musictv.data.model.MvPlayResponse
 import top.boluofan.musictv.data.model.SimpleResponse
