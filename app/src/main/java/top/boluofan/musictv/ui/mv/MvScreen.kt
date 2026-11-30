@@ -182,9 +182,6 @@ private fun MvGrid(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(top = 10.dp, bottom = 12.dp)
         ) {
-            items(mvs.size) { index ->
-                // rows are formed below so every visible card remains focusable in TV layout
-            }
             val rows = mvs.indices.toList().chunked(columns)
             items(rows.size) { rowIndex ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
