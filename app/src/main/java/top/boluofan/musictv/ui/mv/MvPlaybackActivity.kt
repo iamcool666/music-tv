@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import top.boluofan.musictv.data.api.ApiClient
 import top.boluofan.musictv.data.model.MvPlayDetail
+import top.boluofan.musictv.data.model.DiscoverMv
+import com.google.gson.Gson
+import com.google.gson.JsonParser
 import top.boluofan.musictv.domain.PlayerController
 import top.boluofan.musictv.ui.theme.TvTheme
 import javax.inject.Inject
@@ -89,13 +93,22 @@ class MvPlaybackActivity : ComponentActivity() {
             .build()
         exoPlayer = player
 
+        val queue = parseMvQueue(intent.getStringExtra(EXTRA_QUEUE)).ifEmpty {
+            listOf(
+                DiscoverMv(
+                    id = intent.getStringExtra(EXTRA_ID).orEmpty(),
+                    name = intent.getStringExtra(EXTRA_NAME).orEmpty(),
+                    artist = intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
+                    source = intent.getStringExtra(EXTRA_SOURCE).orEmpty()
+                )
+            )
+        }
+        val startIndex = intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, queue.lastIndex.coerceAtLeast(0))
         setContent {
             TvTheme {
                 MvPlaybackScreen(
-                    source = intent.getStringExtra(EXTRA_SOURCE).orEmpty(),
-                    id = intent.getStringExtra(EXTRA_ID).orEmpty(),
-                    fallbackName = intent.getStringExtra(EXTRA_NAME).orEmpty(),
-                    fallbackArtist = intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
+                    queue = queue,
+                    startIndex = startIndex,
                     player = player,
                     onBack = { finish() }
                 )
@@ -115,25 +128,35 @@ class MvPlaybackActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun parseMvQueue(raw: String?): List<DiscoverMv> = runCatching {
+        val array = JsonParser.parseString(raw ?: "[]").asJsonArray
+        array.mapNotNull { element ->
+            if (element.isJsonObject) Gson().fromJson(element, DiscoverMv::class.java) else null
+        }.filter { it.id.isNotBlank() && it.source.isNotBlank() }
+    }.getOrDefault(emptyList())
+
     companion object {
         const val EXTRA_SOURCE = "mv_source"
         const val EXTRA_ID = "mv_id"
         const val EXTRA_NAME = "mv_name"
         const val EXTRA_ARTIST = "mv_artist"
+        const val EXTRA_QUEUE = "mv_queue_json"
+        const val EXTRA_INDEX = "mv_queue_index"
         private const val STATE_RESUME_MUSIC = "resume_music_after_mv"
     }
 }
 
 @Composable
 private fun MvPlaybackScreen(
-    source: String,
-    id: String,
-    fallbackName: String,
-    fallbackArtist: String,
+    queue: List<DiscoverMv>,
+    startIndex: Int,
     player: ExoPlayer,
     onBack: () -> Unit
 ) {
+    var currentIndex by remember { mutableIntStateOf(startIndex.coerceIn(0, queue.lastIndex.coerceAtLeast(0))) }
+    val currentMv = queue.getOrNull(currentIndex)
     var detail by remember { mutableStateOf<MvPlayDetail?>(null) }
+    var loadedMvKey by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("") }
@@ -142,13 +165,17 @@ private fun MvPlaybackScreen(
 
     BackHandler(onBack = onBack)
 
-    LaunchedEffect(source, id) {
-        if (source.isBlank() || id.isBlank()) {
+    LaunchedEffect(currentMv?.source, currentMv?.id) {
+        val mv = currentMv
+        if (mv == null || mv.source.isBlank() || mv.id.isBlank()) {
             error = "MV 参数不完整"
             return@LaunchedEffect
         }
+        detail = null
+        selectedQuality = ""
+        error = null
         runCatching {
-            ApiClient.getMusicApi().getMvPlayUrl(source, id)
+            ApiClient.getMusicApi().getMvPlayUrl(mv.source, mv.id)
         }.onSuccess { response ->
             detail = response.detail
             if (response.detail == null) {
@@ -161,7 +188,7 @@ private fun MvPlaybackScreen(
         }
     }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, currentIndex) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -169,6 +196,13 @@ private fun MvPlaybackScreen(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     duration = player.duration.coerceAtLeast(0L)
+                } else if (playbackState == Player.STATE_ENDED) {
+                    if (currentIndex < queue.lastIndex) {
+                        error = null
+                        currentIndex += 1
+                    } else {
+                        isPlaying = false
+                    }
                 }
             }
             override fun onPlayerError(playbackException: androidx.media3.common.PlaybackException) {
@@ -198,10 +232,12 @@ private fun MvPlaybackScreen(
     val selectedUrl = qualityEntries.firstOrNull { it.key == activeQuality }?.value
         ?: currentDetail?.url
 
-    LaunchedEffect(currentDetail?.id, selectedUrl, currentDetail?.streamType) {
+    LaunchedEffect(currentMv?.source, currentMv?.id, selectedUrl, currentDetail?.streamType) {
         val mv = currentDetail ?: return@LaunchedEffect
         val upstream = selectedUrl ?: return@LaunchedEffect
-        val resumeAt = if (player.currentMediaItem != null) player.currentPosition else 0L
+        val mvKey = "${currentMv?.source}:${currentMv?.id}"
+        val resumeAt = if (loadedMvKey == mvKey) player.currentPosition else 0L
+        loadedMvKey = mvKey
         val proxyUrl = ApiClient.getMvProxyUrl(upstream)
         val isHls = mv.streamType.equals("hls", ignoreCase = true)
             || upstream.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
@@ -240,13 +276,13 @@ private fun MvPlaybackScreen(
                 .padding(horizontal = 28.dp, vertical = 14.dp)
         ) {
             Text(
-                text = currentDetail?.name?.takeIf { it.isNotBlank() } ?: fallbackName.ifBlank { "MV 播放器" },
+                text = currentDetail?.name?.takeIf { it.isNotBlank() } ?: currentMv?.name?.ifBlank { null } ?: "MV 播放器",
                 color = Color.White,
                 fontSize = 20.sp,
                 maxLines = 1
             )
             Text(
-                text = currentDetail?.artist?.takeIf { it.isNotBlank() } ?: fallbackArtist,
+                text = currentDetail?.artist?.takeIf { it.isNotBlank() } ?: currentMv?.artist.orEmpty(),
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 13.sp,
                 maxLines = 1
@@ -304,10 +340,18 @@ private fun MvPlaybackScreen(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = currentIndex > 0,
+                        onClick = { error = null; currentIndex -= 1 }
+                    ) { Text("上一首") }
                     Button(onClick = { if (isPlaying) player.pause() else player.play() }) {
                         Text(if (isPlaying) "暂停" else "播放")
                     }
+                    TextButton(
+                        enabled = currentIndex < queue.lastIndex,
+                        onClick = { error = null; currentIndex += 1 }
+                    ) { Text("下一首") }
                     Button(onClick = onBack) { Text("退出 MV") }
                 }
             }
