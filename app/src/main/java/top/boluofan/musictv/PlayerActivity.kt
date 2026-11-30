@@ -144,6 +144,8 @@ class PlayerActivity : ComponentActivity() {
                             Intent(this, MvPlaybackActivity::class.java).apply {
                                 putExtra(MvPlaybackActivity.EXTRA_SOURCE, mv.source)
                                 putExtra(MvPlaybackActivity.EXTRA_ID, mv.id)
+                                putExtra(MvPlaybackActivity.EXTRA_NAME, mv.name)
+                                putExtra(MvPlaybackActivity.EXTRA_ARTIST, mv.artist.orEmpty())
                             }
                         )
                     }
