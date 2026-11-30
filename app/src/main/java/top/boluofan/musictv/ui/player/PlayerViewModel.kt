@@ -16,6 +16,7 @@ import top.boluofan.musictv.data.api.ApiClient
 import top.boluofan.musictv.data.config.KaraokeOrderWebServer
 import top.boluofan.musictv.data.model.LyricLine
 import top.boluofan.musictv.data.model.MusicInfo
+import top.boluofan.musictv.data.model.SongMvItem
 import top.boluofan.musictv.data.repository.UserRepository
 import top.boluofan.musictv.data.storage.PreferencesDataStore
 import top.boluofan.musictv.domain.LyricParser
@@ -72,7 +73,11 @@ data class PlayerUiState(
     val karaokeList: List<MusicInfo> = emptyList(),
     val karaokeOrderUrl: String? = null,
     val isAccompanimentOn: Boolean = false,
-    val showExitKaraokeConfirm: Boolean = false
+    val showExitKaraokeConfirm: Boolean = false,
+    val mvItems: List<SongMvItem> = emptyList(),
+    val isMvLoading: Boolean = false,
+    val showMvDialog: Boolean = false,
+    val mvError: String? = null
 )
 
 @HiltViewModel
@@ -203,6 +208,38 @@ class PlayerViewModel @Inject constructor(
                 delay(if (hasWords) 60L else 500L)
             }
         }
+    }
+
+    /** 查询当前歌曲关联的 MV，弹出版本列表；不触碰当前音乐播放队列。 */
+    fun loadCurrentSongMvs() {
+        val song = _uiState.value.currentSong ?: return
+        val source = song.source?.lowercase().orEmpty()
+        _uiState.update { it.copy(showMvDialog = true, isMvLoading = true, mvItems = emptyList(), mvError = null) }
+        viewModelScope.launch {
+            runCatching {
+                require(source in setOf("wy", "tx", "kg", "kw", "mg")) { "当前歌曲来源暂不支持 MV" }
+                ApiClient.getMusicApi().getSongMvs(
+                    source = source,
+                    songmid = song.songId.takeIf { it.isNotBlank() },
+                    name = song.name.orEmpty(),
+                    singer = song.singer.orEmpty()
+                ).list.orEmpty()
+            }.onSuccess { items ->
+                _uiState.update {
+                    it.copy(
+                        mvItems = items,
+                        isMvLoading = false,
+                        mvError = if (items.isEmpty()) "没有找到这首歌的 MV" else null
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(isMvLoading = false, mvError = error.message ?: "MV 查询失败") }
+            }
+        }
+    }
+
+    fun closeMvDialog() {
+        _uiState.update { it.copy(showMvDialog = false, mvError = null) }
     }
 
     fun playSong(song: MusicInfo, queue: List<MusicInfo> = listOf(song), index: Int = 0) {
