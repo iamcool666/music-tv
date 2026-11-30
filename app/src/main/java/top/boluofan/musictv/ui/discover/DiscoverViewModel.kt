@@ -123,6 +123,7 @@ class DiscoverViewModel @Inject constructor() : ViewModel() {
                 loadTags { loadSquare(_uiState.value.selectedTagId, page = 1, append = false) }
             }
             DiscoverSection.LEADERBOARD -> loadBoards()
+            DiscoverSection.MV -> loadMvs()
         }
     }
 
