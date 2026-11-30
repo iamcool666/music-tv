@@ -1,7 +1,6 @@
 package top.boluofan.musictv.ui.mv
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,10 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,8 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +49,6 @@ fun MvScreen(
     onPlay: (List<DiscoverMv>, Int) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val searchFocus = FocusRequester()
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 20.dp)) {
         Row(
@@ -66,7 +60,7 @@ fun MvScreen(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::onQueryChanged,
-                modifier = Modifier.weight(1f).height(58.dp).focusRequester(searchFocus),
+                modifier = Modifier.weight(1f).height(58.dp),
                 singleLine = true,
                 placeholder = { Text("搜索歌名或歌手…") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
@@ -92,12 +86,14 @@ fun MvScreen(
             }
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f).fillMaxSize()) {
-                FilterRow(
-                    title = "地区：",
-                    options = listOf("全部" to "", "内地" to "内地", "港台" to "港台", "欧美" to "欧美", "日本" to "日本", "韩国" to "韩国"),
-                    selected = state.area,
-                    onSelected = viewModel::selectArea
-                )
+                if (state.source != "kw") {
+                    FilterRow(
+                        title = "地区：",
+                        options = listOf("全部" to "", "内地" to "内地", "港台" to "港台", "欧美" to "欧美", "日本" to "日本", "韩国" to "韩国"),
+                        selected = state.area,
+                        onSelected = viewModel::selectArea
+                    )
+                }
                 if (state.source == "wy" || state.source == "all") {
                     FilterRow(
                         title = "频道：",
@@ -176,7 +172,8 @@ private fun MvGrid(
     onLoadMore: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = maxOf(1, ((maxWidth + 14.dp) / 220.dp).toInt())
+        val preferredCardWidth = 280.dp
+        val columns = maxOf(1, ((maxWidth + 14.dp) / (preferredCardWidth + 14.dp)).toInt())
         val cardWidth = (maxWidth - (columns - 1) * 14.dp) / columns
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp),
