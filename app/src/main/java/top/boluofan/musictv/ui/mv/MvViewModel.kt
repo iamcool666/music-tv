@@ -166,7 +166,7 @@ class MvViewModel @Inject constructor() : ViewModel() {
                                 api.getSongMvs(
                                     source = source,
                                     songmid = song.songId.takeIf { it.isNotBlank() },
-                                    name = song.name,
+                                    name = song.name.orEmpty(),
                                     singer = song.singer
                                 ).list.orEmpty().map { mv ->
                                     DiscoverMv(
