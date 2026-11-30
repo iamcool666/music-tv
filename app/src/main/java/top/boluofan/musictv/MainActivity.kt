@@ -63,7 +63,6 @@ import top.boluofan.musictv.data.storage.PreferencesDataStore
 import top.boluofan.musictv.ui.mv.MvPlaybackActivity
 import top.boluofan.musictv.ui.mv.MvScreen
 import com.google.gson.Gson
-import top.boluofan.musictv.data.model.DiscoverMv
 import top.boluofan.musictv.data.storage.ResumeSnapshotStore
 import top.boluofan.musictv.domain.KeyMappingManager
 import top.boluofan.musictv.domain.MappingTarget
