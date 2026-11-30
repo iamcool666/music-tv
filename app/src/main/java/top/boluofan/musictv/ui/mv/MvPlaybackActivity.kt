@@ -234,6 +234,7 @@ private fun MvPlaybackScreen(
 
     LaunchedEffect(currentMv?.source, currentMv?.id, selectedUrl, currentDetail?.streamType) {
         val mv = currentDetail ?: return@LaunchedEffect
+        if (mv.id != currentMv?.id) return@LaunchedEffect
         val upstream = selectedUrl ?: return@LaunchedEffect
         val mvKey = "${currentMv?.source}:${currentMv?.id}"
         val resumeAt = if (loadedMvKey == mvKey) player.currentPosition else 0L
