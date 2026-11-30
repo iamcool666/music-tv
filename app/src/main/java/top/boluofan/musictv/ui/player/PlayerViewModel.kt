@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -217,13 +220,30 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(showMvDialog = true, isMvLoading = true, mvItems = emptyList(), mvError = null) }
         viewModelScope.launch {
             runCatching {
-                require(source in setOf("wy", "tx", "kg", "kw", "mg")) { "当前歌曲来源暂不支持 MV" }
-                ApiClient.getMusicApi().getSongMvs(
-                    source = source,
-                    songmid = song.songId.takeIf { it.isNotBlank() },
-                    name = song.name.orEmpty(),
-                    singer = song.singer.orEmpty()
-                ).list.orEmpty()
+                val sources = if (source in setOf("wy", "tx", "kg", "kw", "mg")) {
+                    listOf(source)
+                } else {
+                    // 飞牛本地曲库等非平台来源没有可直接映射的 source，按歌曲名/歌手并行跨平台找 MV。
+                    listOf("wy", "tx", "kg", "kw", "mg")
+                }
+                val api = ApiClient.getMusicApi()
+                val responses = coroutineScope {
+                    sources.map { mvSource ->
+                        async {
+                            api.getSongMvs(
+                                source = mvSource,
+                                songmid = song.songId.takeIf { it.isNotBlank() },
+                                name = song.name.orEmpty(),
+                                singer = song.singer.orEmpty()
+                            )
+                        }
+                    }.awaitAll()
+                }
+                responses.firstOrNull { it.code != null && it.code != 200 }?.let {
+                    throw IllegalStateException(it.error ?: "MV 查询失败")
+                }
+                responses.flatMap { it.list.orEmpty() }
+                    .distinctBy { "${it.source}:${it.id}" }
             }.onSuccess { items ->
                 _uiState.update {
                     it.copy(
