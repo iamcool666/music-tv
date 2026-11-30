@@ -192,12 +192,13 @@ class MvViewModel @Inject constructor() : ViewModel() {
                 }
             }.awaitAll().flatten()
         }
-        results.distinctBy { "${it.source}:${it.id}" }
+        results.distinctBy { "${it.source}:${it.id}" }.take(MAX_MV_SEARCH_RESULTS)
     }
 
     companion object {
         private const val PAGE_SIZE = 12
         private const val MAX_SONGS_PER_SOURCE = 12
+        private const val MAX_MV_SEARCH_RESULTS = 60
         private val SEARCH_SOURCES = listOf("wy", "kw", "tx")
     }
 }
