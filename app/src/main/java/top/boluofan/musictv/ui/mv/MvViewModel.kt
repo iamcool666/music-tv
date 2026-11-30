@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -35,6 +36,7 @@ data class MvUiState(
 @HiltViewModel
 class MvViewModel @Inject constructor() : ViewModel() {
     private val _uiState = MutableStateFlow(MvUiState())
+    private var requestJob: Job? = null
     val uiState: StateFlow<MvUiState> = _uiState.asStateFlow()
 
     init { loadPage(reset = true) }
@@ -49,7 +51,8 @@ class MvViewModel @Inject constructor() : ViewModel() {
         if (keyword.isBlank()) return
         val state = _uiState.value
         _uiState.value = state.copy(isLoading = true, isLoadingMore = false, isSearchResult = true, mvs = emptyList(), hasMore = false, error = null)
-        viewModelScope.launch {
+        requestJob?.cancel()
+        requestJob = viewModelScope.launch {
             runCatching { searchMvs(keyword, state.source) }.fold(
                 onSuccess = { items ->
                     _uiState.value = _uiState.value.copy(
@@ -67,7 +70,11 @@ class MvViewModel @Inject constructor() : ViewModel() {
 
     fun selectSource(source: String) {
         if (_uiState.value.source == source) return
-        _uiState.value = _uiState.value.copy(source = source)
+        _uiState.value = _uiState.value.copy(
+            source = source,
+            area = if (source == "kw") "" else _uiState.value.area,
+            channel = if (source == "kw") "first" else _uiState.value.channel
+        )
         if (_uiState.value.isSearchResult && _uiState.value.query.isNotBlank()) confirmSearch()
         else loadPage(reset = true)
     }
@@ -98,6 +105,7 @@ class MvViewModel @Inject constructor() : ViewModel() {
     private fun loadPage(reset: Boolean) {
         val state = _uiState.value
         val page = if (reset) 1 else state.page + 1
+        requestJob?.cancel()
         _uiState.value = state.copy(
             page = if (reset) 1 else state.page,
             isLoading = reset,
@@ -105,7 +113,7 @@ class MvViewModel @Inject constructor() : ViewModel() {
             error = null,
             mvs = if (reset) emptyList() else state.mvs
         )
-        viewModelScope.launch {
+        requestJob = viewModelScope.launch {
             runCatching {
                 ApiClient.getMusicApi().getDiscoverMvs(
                     kind = "mvs",
