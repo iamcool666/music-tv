@@ -15,7 +15,10 @@ data class MusicInfo(
     @SerializedName("hash") val hash: String? = null,
     @SerializedName("copyrightId") val copyrightId: String? = null,
     @SerializedName("types") val types: List<QualityInfo>? = null,
-    @SerializedName("meta") val meta: MusicMeta? = null
+    @SerializedName("meta") val meta: MusicMeta? = null,
+    @SerializedName("hasMv") val hasMv: Boolean? = null,
+    @SerializedName("mvId") val mvId: String? = null,
+    @SerializedName("mvList") val mvList: List<MvCheckMvItem>? = null
 ) {
     val picUrl: String?
         get() = img ?: meta?.picUrl
@@ -76,6 +79,36 @@ data class LyricInfo(
 }
 
 
+data class MvCheckRequest(
+    @SerializedName("songs") val songs: List<MvCheckInput>
+)
+
+data class MvCheckInput(
+    @SerializedName("key") val key: String,
+    @SerializedName("source") val source: String,
+    @SerializedName("songmid") val songmid: String,
+    @SerializedName("name") val name: String = "",
+    @SerializedName("singer") val singer: String = "",
+    @SerializedName("mvId") val mvId: String? = null,
+    @SerializedName("hasMv") val hasMv: Boolean? = null
+)
+
+data class MvCheckResponse(
+    @SerializedName("result") val result: Map<String, MvCheckResult>? = null
+)
+
+data class MvCheckResult(
+    @SerializedName("hasMv") val hasMv: Boolean = false,
+    @SerializedName("mvId") val mvId: String? = null,
+    @SerializedName("mvList") val mvList: List<MvCheckMvItem>? = null
+)
+
+data class MvCheckMvItem(
+    @SerializedName("id") val id: String,
+    @SerializedName("copyrightId") val copyrightId: String? = null,
+    @SerializedName("name") val name: String? = null
+)
+
 /** LXServer /api/music/mv/list 中的歌曲关联 MV 条目。 */
 data class SongMvItem(
     @SerializedName("id") val id: String,
@@ -122,4 +155,15 @@ data class DiscoverMv(
     @SerializedName("playCount") val playCount: Long? = null,
     @SerializedName("duration") val duration: Int? = null,
     @SerializedName("source") val source: String
+)
+
+
+/** LXServer /api/music/discover/explore?kind=mvs 的分页响应。 */
+data class DiscoverMvPageResponse(
+    @SerializedName("kind") val kind: String? = null,
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("area") val area: String? = null,
+    @SerializedName("type") val type: String? = null,
+    @SerializedName("page") val page: Int = 1,
+    @SerializedName("list") val list: List<DiscoverMv>? = null
 )
