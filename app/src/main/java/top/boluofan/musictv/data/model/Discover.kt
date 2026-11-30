@@ -122,3 +122,14 @@ data class AlbumSongsResponse(
     @SerializedName("publishTime") val publishTime: String? = null,
     @SerializedName("source") val source: String? = null
 )
+
+
+/** LXServer /api/music/discover/explore?kind=mvs 返回的 MV 分页。 */
+data class DiscoverMvPageResponse(
+    @SerializedName("kind") val kind: String? = null,
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("area") val area: String? = null,
+    @SerializedName("type") val type: String? = null,
+    @SerializedName("page") val page: Int = 1,
+    @SerializedName("list") val list: List<DiscoverMv>? = null
+)
