@@ -230,19 +230,20 @@ class PlayerViewModel @Inject constructor(
                 val responses = coroutineScope {
                     sources.map { mvSource ->
                         async {
-                            api.getSongMvs(
-                                source = mvSource,
-                                songmid = song.songId.takeIf { it.isNotBlank() },
-                                name = song.name.orEmpty(),
-                                singer = song.singer.orEmpty()
-                            )
+                            runCatching {
+                                api.getSongMvs(
+                                    source = mvSource,
+                                    songmid = song.songId.takeIf { it.isNotBlank() },
+                                    name = song.name.orEmpty(),
+                                    singer = song.singer.orEmpty()
+                                )
+                            }.getOrNull()
                         }
                     }.awaitAll()
                 }
-                responses.firstOrNull { it.code != null && it.code != 200 }?.let {
-                    throw IllegalStateException(it.error ?: "MV 查询失败")
-                }
-                responses.flatMap { it.list.orEmpty() }
+                val successful = responses.filterNotNull().filter { it.code == null || it.code == 200 }
+                if (successful.isEmpty()) throw IllegalStateException("所有 MV 平台查询均失败")
+                successful.flatMap { it.list.orEmpty() }
                     .distinctBy { "${it.source}:${it.id}" }
             }.onSuccess { items ->
                 _uiState.update {
