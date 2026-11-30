@@ -277,7 +277,7 @@ private fun MvPlaybackScreen(
                 .padding(horizontal = 28.dp, vertical = 14.dp)
         ) {
             Text(
-                text = currentDetail?.name?.takeIf { it.isNotBlank() } ?: currentMv?.name?.ifBlank { null } ?: "MV 播放器",
+                text = currentDetail?.name?.takeIf { it.isNotBlank() } ?: currentMv?.name?.takeIf { it.isNotBlank() } ?: "MV 播放器",
                 color = Color.White,
                 fontSize = 20.sp,
                 maxLines = 1
