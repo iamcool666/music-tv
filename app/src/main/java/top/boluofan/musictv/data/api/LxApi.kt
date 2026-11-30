@@ -128,6 +128,16 @@ interface LxMusicApi {
         @Query("id") id: String
     ): MvPlayResponse
 
+    /** MV 专区列表：显式传 kind/source/area/type/page，避免服务端缺少分类参数。 */
+    @GET("discover/explore")
+    suspend fun getDiscoverMvs(
+        @Query("kind") kind: String = "mvs",
+        @Query("source") source: String = "all",
+        @Query("area") area: String = "",
+        @Query("type") type: String = "first",
+        @Query("page") page: Int = 1
+    ): DiscoverMvPageResponse
+
     /** 仅请求发现页 mvs 板块，服务端以 NDJSON 分块返回。 */
     @Streaming
     @GET("discover/stream")
