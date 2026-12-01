@@ -64,7 +64,7 @@ object ApiClient {
 
     fun getDataApi(): LxDataApi = dataApi ?: error("ApiClient 未初始化")
 
-    /** 生成 LXServer 同源 MV 代理地址；m3u8 子分片也由服务端重写到该代理。 */
+    /** 生成 LXServer MV 代理地址，作为直连失败时的兜底。 */
     fun getMvProxyUrl(upstreamUrl: String): String {
         check(baseUrl.isNotBlank()) { "ApiClient 未初始化" }
         return Uri.parse("$baseUrl/api/music/mv/proxy")
@@ -72,6 +72,23 @@ object ApiClient {
             .appendQueryParameter("url", upstreamUrl)
             .build()
             .toString()
+    }
+
+    /** 仅识别本 LXServer 的 MV 代理请求，避免把登录凭据发给第三方 CDN。 */
+    fun isMvProxyUrl(url: String): Boolean {
+        if (baseUrl.isBlank()) return false
+        val target = Uri.parse(url)
+        val server = Uri.parse(baseUrl)
+        return target.scheme.equals(server.scheme, ignoreCase = true) &&
+            target.host.equals(server.host, ignoreCase = true) &&
+            target.port == server.port &&
+            target.encodedPath?.endsWith("/api/music/mv/proxy") == true
+    }
+
+    /** 只供 LXServer MV 代理请求使用的认证头。 */
+    fun getMvProxyAuthHeaders(): Map<String, String> = buildMap {
+        authInterceptor.token?.let { put("x-user-token", it) }
+        authInterceptor.username?.let { put("x-user-name", it) }
     }
 }
 
