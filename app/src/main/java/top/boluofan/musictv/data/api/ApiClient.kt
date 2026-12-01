@@ -82,7 +82,7 @@ object ApiClient {
         return target.scheme.equals(server.scheme, ignoreCase = true) &&
             target.host.equals(server.host, ignoreCase = true) &&
             target.port == server.port &&
-            target.encodedPath.endsWith("/api/music/mv/proxy")
+            target.encodedPath?.endsWith("/api/music/mv/proxy") == true
     }
 
     /** 只供 LXServer MV 代理请求使用的认证头。 */
