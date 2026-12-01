@@ -52,6 +52,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -84,12 +85,33 @@ class MvPlaybackActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
-        val headers = buildMap {
-            ApiClient.authInterceptor.token?.let { put("x-user-token", it) }
-            ApiClient.authInterceptor.username?.let { put("x-user-name", it) }
+        // 所有 MV 默认直连上游 CDN。只有请求 LXServer 代理时才附加 LXServer 登录凭据。
+        // 这样既支持直连 HLS 的子分片，也避免把 x-user-token 泄露给第三方 CDN。
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
+        val resolvingFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
+            val requestUri = dataSpec.uri
+            val requestHeaders = if (ApiClient.isMvProxyUrl(requestUri.toString())) {
+                ApiClient.getMvProxyAuthHeaders()
+            } else {
+                buildMap {
+                    put("Accept", "*/*")
+                    put("Accept-Encoding", "identity")
+                    // 腾讯 MV CDN 的网页抓包未使用 Referer；Safari UA 作为该 CDN 的兼容请求标识。
+                    if (requestUri.host?.equals("tencentmusic.com", true) == true ||
+                        requestUri.host?.endsWith(".tencentmusic.com", true) == true
+                    ) {
+                        put("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1")
+                        put("Accept-Language", "zh-CN,zh-Hans;q=0.9")
+                    }
+                }
+            }
+            dataSpec.buildUpon().setHttpRequestHeaders(requestHeaders).build()
         }
-        val httpFactory = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers).setConnectTimeoutMs(20_000).setReadTimeoutMs(30_000)
-        val player = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory)).build()
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory))
+            .build()
         exoPlayer = player
 
         val ids = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS).orEmpty()
@@ -198,7 +220,29 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
                 if (playbackState == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
                 else if (playbackState == Player.STATE_ENDED && currentIndex < queue.lastIndex) currentIndex++
             }
-            override fun onPlayerError(playbackException: androidx.media3.common.PlaybackException) { error = "视频播放失败：${playbackException.errorCodeName}" }
+            override fun onPlayerError(playbackException: androidx.media3.common.PlaybackException) {
+                val failedItem = player.currentMediaItem
+                val failedUri = failedItem?.localConfiguration?.uri
+                val failedUrl = failedUri?.toString().orEmpty()
+                val isHttpsDirectUrl = failedUri?.scheme.equals("https", ignoreCase = true) &&
+                    !ApiClient.isMvProxyUrl(failedUrl)
+
+                if (isHttpsDirectUrl) {
+                    // 直连失败时只回退一次到原有代理链路；代理本身失败则展示错误，不循环重试。
+                    val fallbackItem = MediaItem.Builder()
+                        .setUri(ApiClient.getMvProxyUrl(failedUrl))
+                        .apply {
+                            failedItem?.localConfiguration?.mimeType?.let { setMimeType(it) }
+                        }
+                        .build()
+                    error = null
+                    player.setMediaItem(fallbackItem, player.currentPosition.coerceAtLeast(0L))
+                    player.prepare()
+                    player.playWhenReady = true
+                } else {
+                    error = "视频播放失败：${playbackException.errorCodeName}"
+                }
+            }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -222,9 +266,11 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
             position = 0L
             duration = 0L
         }
-        val proxyUrl = ApiClient.getMvProxyUrl(upstream)
         val hls = mv.streamType.equals("hls", true) || upstream.substringBefore('?').endsWith(".m3u8", true)
-        val item = MediaItem.Builder().setUri(proxyUrl).apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
+        val upstreamUri = android.net.Uri.parse(upstream)
+        // HTTPS 原始地址直接交给 Media3；非 HTTPS 地址保留代理路径。
+        val playbackUrl = if (upstreamUri.scheme.equals("https", true)) upstream else ApiClient.getMvProxyUrl(upstream)
+        val item = MediaItem.Builder().setUri(playbackUrl).apply { if (hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
         player.setMediaItem(item, resumeAt); player.prepare(); player.playWhenReady = true
     }
 
