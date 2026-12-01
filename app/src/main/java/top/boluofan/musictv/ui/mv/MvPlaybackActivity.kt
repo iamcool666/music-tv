@@ -51,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -71,6 +72,7 @@ import top.boluofan.musictv.ui.player.formatTime
 import top.boluofan.musictv.ui.theme.TvTheme
 import javax.inject.Inject
 
+@UnstableApi
 @AndroidEntryPoint
 class MvPlaybackActivity : ComponentActivity() {
     @Inject lateinit var playerController: PlayerController
@@ -88,6 +90,7 @@ class MvPlaybackActivity : ComponentActivity() {
         // 所有 MV 默认直连上游 CDN。只有请求 LXServer 代理时才附加 LXServer 登录凭据。
         // 这样既支持直连 HLS 的子分片，也避免把 x-user-token 泄露给第三方 CDN。
         val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1")
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
         val resolvingFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
@@ -97,12 +100,10 @@ class MvPlaybackActivity : ComponentActivity() {
             } else {
                 buildMap {
                     put("Accept", "*/*")
-                    put("Accept-Encoding", "identity")
-                    // 腾讯 MV CDN 的网页抓包未使用 Referer；Safari UA 作为该 CDN 的兼容请求标识。
+                    // 网页抓包没有 Referer；Range / Accept-Encoding 由 Media3 的 HTTP DataSource 自动管理。
                     if (requestUri.host?.equals("tencentmusic.com", true) == true ||
                         requestUri.host?.endsWith(".tencentmusic.com", true) == true
                     ) {
-                        put("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1")
                         put("Accept-Language", "zh-CN,zh-Hans;q=0.9")
                     }
                 }
