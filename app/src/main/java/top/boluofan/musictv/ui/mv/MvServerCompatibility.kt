@@ -8,15 +8,26 @@ import top.boluofan.musictv.data.storage.PreferencesDataStore
 object MvServerCompatibility {
     private const val MINIMUM_MV_VERSION = "2.2.1"
 
-    suspend fun refresh(dataStore: PreferencesDataStore): Boolean {
-        val serverUrl = dataStore.serverUrl.first()
-        val version = if (serverUrl.isNullOrBlank()) {
-            null
-        } else {
-            runCatching { ApiClient.getServerVersion() }.getOrNull()
+    suspend fun refresh(dataStore: PreferencesDataStore, force: Boolean = false): Boolean {
+        val serverUrl = dataStore.serverUrl.first().orEmpty()
+        if (serverUrl.isBlank()) {
+            dataStore.clearMvServerCapability()
+            MvAvailabilityRepository.setEnabled(false)
+            return false
         }
+
+        // 同一服务器已有检测结果时直接使用 DataStore 缓存；设置页可强制重新检测。
+        if (!force && dataStore.mvCapabilityChecked.first() &&
+            dataStore.mvCheckedServerUrl.first() == serverUrl
+        ) {
+            val cached = dataStore.mvSupported.first()
+            MvAvailabilityRepository.setEnabled(cached)
+            return cached
+        }
+
+        val version = runCatching { ApiClient.getServerVersion() }.getOrNull()
         val supported = version?.let(::isAtLeastMvVersion) ?: false
-        dataStore.setMvServerCapability(supported, version.orEmpty())
+        dataStore.setMvServerCapability(supported, version.orEmpty(), serverUrl)
         MvAvailabilityRepository.setEnabled(supported)
         return supported
     }
