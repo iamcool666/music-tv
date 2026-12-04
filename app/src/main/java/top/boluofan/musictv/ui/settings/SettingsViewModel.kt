@@ -164,7 +164,7 @@ class SettingsViewModel @Inject constructor(
         if (_uiState.value.mvChecking) return
         _uiState.update { it.copy(mvChecking = true) }
         viewModelScope.launch {
-            MvServerCompatibility.refresh(dataStore, force = true)
+            MvServerCompatibility.refresh(dataStore)
             _uiState.update { it.copy(mvChecking = false) }
         }
     }

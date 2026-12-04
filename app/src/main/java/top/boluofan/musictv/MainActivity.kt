@@ -287,7 +287,7 @@ fun TvApp(
     val updateViewModel: UpdateViewModel = hiltViewModel()
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val configUrl by authViewModel.configUrl.collectAsStateWithLifecycle()
-    val mvSupported by preferencesDataStore.mvSupported.collectAsStateWithLifecycle()
+    val mvSupported by preferencesDataStore.mvSupported.collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(Unit) {
         updateViewModel.autoCheckOnLaunch()
         MvServerCompatibility.refresh(preferencesDataStore)

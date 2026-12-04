@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import top.boluofan.musictv.data.model.AlbumSongsResponse
 import top.boluofan.musictv.data.model.ArtistAlbumsResponse
 import top.boluofan.musictv.data.model.ArtistDetail
@@ -143,6 +144,14 @@ interface LxMusicApi {
         @Query("source") source: String,
         @Query("id") id: String
     ): MvPlayResponse
+
+    /** 仅请求发现页 mvs 板块，服务端以 NDJSON 分块返回。 */
+    @Streaming
+    @GET("discover/stream")
+    suspend fun getDiscoverStream(
+        @Query("mvSources") mvSources: String,
+        @Query("sections") sections: String = "mvs"
+    ): ResponseBody
 
     @POST("url")
     suspend fun getMusicUrl(@Body body: @JvmSuppressWildcards Map<String, Any>): MusicUrlResponse
