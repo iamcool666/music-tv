@@ -23,6 +23,8 @@ class PreferencesDataStore @Inject constructor(
     val themeMode: Flow<Int> = context.dataStore.data.map { it[THEME_MODE] ?: 0 }
     val themeColor: Flow<String> = context.dataStore.data.map { it[THEME_COLOR] ?: "indigo" }
     val serverUrl: Flow<String?> = context.dataStore.data.map { it[SERVER_URL] }
+    val mvSupported: Flow<Boolean> = context.dataStore.data.map { it[MV_SUPPORTED] ?: false }
+    val mvServerVersion: Flow<String> = context.dataStore.data.map { it[MV_SERVER_VERSION] ?: "" }
     val username: Flow<String?> = context.dataStore.data.map { it[USERNAME] }
     val token: Flow<String?> = context.dataStore.data.map { it[TOKEN] }
     val quality: Flow<String> = context.dataStore.data.map { it[QUALITY] ?: "320k" }
@@ -159,6 +161,13 @@ class PreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setMvServerCapability(supported: Boolean, version: String) {
+        context.dataStore.edit {
+            it[MV_SUPPORTED] = supported
+            it[MV_SERVER_VERSION] = version
+        }
+    }
+
     suspend fun setQuality(quality: String) {
         context.dataStore.edit { it[QUALITY] = quality }
     }
@@ -257,6 +266,8 @@ class PreferencesDataStore @Inject constructor(
         val THEME_MODE = intPreferencesKey("theme_mode")
         val THEME_COLOR = stringPreferencesKey("theme_color")
         private val SERVER_URL = stringPreferencesKey("server_url")
+        private val MV_SUPPORTED = booleanPreferencesKey("mv_supported")
+        private val MV_SERVER_VERSION = stringPreferencesKey("mv_server_version")
         private val USERNAME = stringPreferencesKey("username")
         private val TOKEN = stringPreferencesKey("token")
         private val QUALITY = stringPreferencesKey("quality")
