@@ -25,6 +25,8 @@ class PreferencesDataStore @Inject constructor(
     val serverUrl: Flow<String?> = context.dataStore.data.map { it[SERVER_URL] }
     val mvSupported: Flow<Boolean> = context.dataStore.data.map { it[MV_SUPPORTED] ?: false }
     val mvServerVersion: Flow<String> = context.dataStore.data.map { it[MV_SERVER_VERSION] ?: "" }
+    val mvCapabilityChecked: Flow<Boolean> = context.dataStore.data.map { it[MV_CAPABILITY_CHECKED] ?: false }
+    val mvCheckedServerUrl: Flow<String> = context.dataStore.data.map { it[MV_CHECKED_SERVER_URL] ?: "" }
     val username: Flow<String?> = context.dataStore.data.map { it[USERNAME] }
     val token: Flow<String?> = context.dataStore.data.map { it[TOKEN] }
     val quality: Flow<String> = context.dataStore.data.map { it[QUALITY] ?: "320k" }
@@ -161,10 +163,21 @@ class PreferencesDataStore @Inject constructor(
         }
     }
 
-    suspend fun setMvServerCapability(supported: Boolean, version: String) {
+    suspend fun setMvServerCapability(supported: Boolean, version: String, serverUrl: String) {
         context.dataStore.edit {
             it[MV_SUPPORTED] = supported
             it[MV_SERVER_VERSION] = version
+            it[MV_CAPABILITY_CHECKED] = true
+            it[MV_CHECKED_SERVER_URL] = serverUrl
+        }
+    }
+
+    suspend fun clearMvServerCapability() {
+        context.dataStore.edit {
+            it[MV_SUPPORTED] = false
+            it[MV_SERVER_VERSION] = ""
+            it[MV_CAPABILITY_CHECKED] = false
+            it[MV_CHECKED_SERVER_URL] = ""
         }
     }
 
@@ -268,6 +281,8 @@ class PreferencesDataStore @Inject constructor(
         private val SERVER_URL = stringPreferencesKey("server_url")
         private val MV_SUPPORTED = booleanPreferencesKey("mv_supported")
         private val MV_SERVER_VERSION = stringPreferencesKey("mv_server_version")
+        private val MV_CAPABILITY_CHECKED = booleanPreferencesKey("mv_capability_checked")
+        private val MV_CHECKED_SERVER_URL = stringPreferencesKey("mv_checked_server_url")
         private val USERNAME = stringPreferencesKey("username")
         private val TOKEN = stringPreferencesKey("token")
         private val QUALITY = stringPreferencesKey("quality")
