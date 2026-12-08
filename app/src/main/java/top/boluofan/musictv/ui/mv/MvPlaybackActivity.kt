@@ -385,14 +385,32 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
                     Text(formatTime(duration), fontSize = 12.sp, color = PlayerColors.TextTertiary)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    TransportButton(Icons.Rounded.SkipPrevious, "上一首", { if (currentIndex > 0) currentIndex-- })
-                    TransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        if (isPlaying) "暂停" else "播放", { if (isPlaying) player.pause() else player.play() },
-                        isLarge = true, focusRequester = playPauseFocus)
-                    TransportButton(Icons.Rounded.SkipNext, "下一首", { if (currentIndex < queue.lastIndex) currentIndex++ })
-                    qualityEntries.forEach { entry ->
-                        QualityButton(label = "${entry.key}P", selected = activeQuality == entry.key) { selectedQuality = entry.key }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // 播放控制区使用固定宽度，清晰度选项数量变化时不会挤动三个播放按钮。
+                    Row(
+                        Modifier.width(240.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TransportButton(Icons.Rounded.SkipPrevious, "上一首", { if (currentIndex > 0) currentIndex-- })
+                        TransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            if (isPlaying) "暂停" else "播放", { if (isPlaying) player.pause() else player.play() },
+                            isLarge = true, focusRequester = playPauseFocus)
+                        TransportButton(Icons.Rounded.SkipNext, "下一首", { if (currentIndex < queue.lastIndex) currentIndex++ })
+                    }
+                    // 清晰度区域独立占据剩余空间，并始终以区域中心对齐。
+                    Box(
+                        Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            qualityEntries.forEach { entry ->
+                                QualityButton(label = "${entry.key}P", selected = activeQuality == entry.key) { selectedQuality = entry.key }
+                            }
+                        }
                     }
                     TransportButton(Icons.AutoMirrored.Rounded.QueueMusic, "播放列表", { showQueue = true })
                 }
