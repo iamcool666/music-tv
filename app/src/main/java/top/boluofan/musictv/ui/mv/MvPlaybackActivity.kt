@@ -20,12 +20,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +68,7 @@ import kotlinx.coroutines.isActive
 import top.boluofan.musictv.data.api.ApiClient
 import top.boluofan.musictv.data.model.MvPlayDetail
 import top.boluofan.musictv.domain.PlayerController
+import top.boluofan.musictv.domain.PlayMode
 import top.boluofan.musictv.ui.components.tvFocusable
 import top.boluofan.musictv.ui.theme.PlayerColors
 import top.boluofan.musictv.ui.player.SeekBar
@@ -165,6 +170,7 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
     var error by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("") }
+    var playMode by remember { mutableStateOf(PlayMode.ORDER) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     // 记录当前已加载的队列项：切换 MV 时从头播放，切换清晰度时保留进度
@@ -214,12 +220,19 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
             .onFailure { error = it.message ?: "MV 地址获取失败" }
     }
 
-    DisposableEffect(player, currentIndex, queue.size) {
+    DisposableEffect(player, currentIndex, queue.size, playMode) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
-                else if (playbackState == Player.STATE_ENDED && currentIndex < queue.lastIndex) currentIndex++
+                else if (playbackState == Player.STATE_ENDED) {
+                    when (playMode) {
+                        PlayMode.SINGLE -> { player.seekTo(0L); player.play() }
+                        PlayMode.ORDER -> if (currentIndex < queue.lastIndex) currentIndex++
+                        PlayMode.LOOP -> if (queue.isNotEmpty()) currentIndex = (currentIndex + 1) % queue.size
+                        PlayMode.RANDOM -> if (queue.size > 1) currentIndex = (queue.indices.filter { it != currentIndex }.random())
+                    }
+                }
             }
             override fun onPlayerError(playbackException: androidx.media3.common.PlaybackException) {
                 val failedItem = player.currentMediaItem
@@ -388,7 +401,7 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // 播放控制区使用固定宽度，清晰度选项数量变化时不会挤动三个播放按钮。
                     Row(
-                        Modifier.width(240.dp),
+                        Modifier.width(300.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -396,7 +409,33 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
                         TransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             if (isPlaying) "暂停" else "播放", { if (isPlaying) player.pause() else player.play() },
                             isLarge = true, focusRequester = playPauseFocus)
-                        TransportButton(Icons.Rounded.SkipNext, "下一首", { if (currentIndex < queue.lastIndex) currentIndex++ })
+                        TransportButton(Icons.Rounded.SkipNext, "下一首", {
+                            when (playMode) {
+                                PlayMode.ORDER, PlayMode.SINGLE -> if (currentIndex < queue.lastIndex) currentIndex++
+                                PlayMode.LOOP -> if (queue.isNotEmpty()) currentIndex = (currentIndex + 1) % queue.size
+                                PlayMode.RANDOM -> if (queue.size > 1) currentIndex = queue.indices.filter { it != currentIndex }.random()
+                            }
+                        })
+                        val modeIcon = when (playMode) {
+                            PlayMode.ORDER -> Icons.AutoMirrored.Rounded.PlaylistPlay
+                            PlayMode.LOOP -> Icons.Rounded.Repeat
+                            PlayMode.SINGLE -> Icons.Rounded.RepeatOne
+                            PlayMode.RANDOM -> Icons.Rounded.Shuffle
+                        }
+                        val modeLabel = when (playMode) {
+                            PlayMode.ORDER -> "顺序播放"
+                            PlayMode.LOOP -> "列表循环"
+                            PlayMode.SINGLE -> "单曲循环"
+                            PlayMode.RANDOM -> "随机播放"
+                        }
+                        TransportButton(modeIcon, "播放模式：$modeLabel", {
+                            playMode = when (playMode) {
+                                PlayMode.ORDER -> PlayMode.LOOP
+                                PlayMode.LOOP -> PlayMode.SINGLE
+                                PlayMode.SINGLE -> PlayMode.RANDOM
+                                PlayMode.RANDOM -> PlayMode.ORDER
+                            }
+                        })
                     }
                     // 清晰度区域独立占据剩余空间，并始终以区域中心对齐。
                     Box(
