@@ -220,6 +220,11 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
             .onFailure { error = it.message ?: "MV 地址获取失败" }
     }
 
+    val currentDetail = detail
+    val qualityEntries = currentDetail?.brs?.entries?.sortedByDescending { it.key.toIntOrNull() ?: 0 }.orEmpty()
+    val activeQuality = selectedQuality.ifBlank { qualityEntries.firstOrNull { it.value == currentDetail?.url }?.key ?: qualityEntries.firstOrNull()?.key.orEmpty() }
+    val selectedUrl = qualityEntries.firstOrNull { it.key == activeQuality }?.value ?: currentDetail?.url
+
     DisposableEffect(player, currentIndex, queue.size, playMode) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
@@ -235,6 +240,24 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
                 }
             }
             override fun onPlayerError(playbackException: androidx.media3.common.PlaybackException) {
+                // 仅在解码器初始化/格式能力错误时自动降级清晰度，不把解码问题误判为 CDN 网络问题。
+                val decoderError = playbackException.errorCodeName in setOf(
+                    "ERROR_CODE_DECODER_INIT_FAILED",
+                    "ERROR_CODE_DECODING_FORMAT_UNSUPPORTED",
+                    "ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES"
+                )
+                if (decoderError) {
+                    val qualityIndex = qualityEntries.indexOfFirst { it.key == activeQuality }
+                    val nextLowerQuality = qualityEntries.getOrNull(qualityIndex + 1)
+                    if (nextLowerQuality != null) {
+                        selectedQuality = nextLowerQuality.key
+                        error = null
+                    } else {
+                        error = "当前设备不支持该视频清晰度，已无更低清晰度可尝试"
+                    }
+                    return
+                }
+
                 val failedItem = player.currentMediaItem
                 val failedUri = failedItem?.localConfiguration?.uri
                 val failedUrl = failedUri?.toString().orEmpty()
@@ -264,11 +287,6 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
     LaunchedEffect(player) {
         while (isActive) { position = player.currentPosition.coerceAtLeast(0L); duration = player.duration.coerceAtLeast(0L); delay(500) }
     }
-
-    val currentDetail = detail
-    val qualityEntries = currentDetail?.brs?.entries?.sortedByDescending { it.key.toIntOrNull() ?: 0 }.orEmpty()
-    val activeQuality = selectedQuality.ifBlank { qualityEntries.firstOrNull { it.value == currentDetail?.url }?.key ?: qualityEntries.firstOrNull()?.key.orEmpty() }
-    val selectedUrl = qualityEntries.firstOrNull { it.key == activeQuality }?.value ?: currentDetail?.url
 
     LaunchedEffect(currentDetail?.id, selectedUrl, currentDetail?.streamType) {
         val mv = currentDetail ?: return@LaunchedEffect
