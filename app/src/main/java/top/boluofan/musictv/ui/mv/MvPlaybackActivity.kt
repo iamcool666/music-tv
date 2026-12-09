@@ -225,7 +225,7 @@ private fun MvPlaybackScreen(queue: List<MvQueueItem>, startIndex: Int, player: 
     val activeQuality = selectedQuality.ifBlank { qualityEntries.firstOrNull { it.value == currentDetail?.url }?.key ?: qualityEntries.firstOrNull()?.key.orEmpty() }
     val selectedUrl = qualityEntries.firstOrNull { it.key == activeQuality }?.value ?: currentDetail?.url
 
-    DisposableEffect(player, currentIndex, queue.size, playMode) {
+    DisposableEffect(player, currentIndex, queue.size, playMode, activeQuality, qualityEntries) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onPlaybackStateChanged(playbackState: Int) {
